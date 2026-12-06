@@ -23,6 +23,8 @@ for a, m in reversed(list(meses(sys.argv[1], sys.argv[2]))):
     u = calendar.monthrange(a, m)[1]
     for de, ate in ((1, 15), (16, u)):
         j = f"{a}-{m:02d}-{de:02d}_{a}-{m:02d}-{ate:02d}"
+        if datetime.date.fromisoformat(f"{a}-{m:02d}-{de:02d}") > datetime.date.today():
+            continue  # quinzena que ainda não começou: a API do PNCP recusa e o job falha
         recente = datetime.date.fromisoformat(f"{a}-{m:02d}-{ate:02d}") >= datetime.date.today() - datetime.timedelta(days=21)
         # janelas recentes são sempre refeitas (ainda recebem contratos novos e retificações)
         if recente and datetime.date.fromisoformat(f"{a}-{m:02d}-{de:02d}") <= datetime.date.today() or f"{PREFIXO}/{j}.parquet" not in existentes:
