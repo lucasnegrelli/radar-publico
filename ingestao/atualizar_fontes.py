@@ -1,7 +1,7 @@
 """Atualiza no banco as fontes que mudam todo dia, para rodar no GitHub Actions (nada na máquina do usuário):
 CEIS/CNEP (Portal da Transparência), cota da Câmara (CEAP) e do Senado (CEAPS). Depois recarrega as tabelas (carregar.py)
 e exporta ceis/cnep em Parquet para dados/tse/ (usado pelas emendas e pelas fichas de pessoa)."""
-import sys, io, zipfile, datetime, pathlib, urllib.request, urllib.error, subprocess
+import sys, io, time, zipfile, datetime, pathlib, urllib.request, urllib.error, subprocess
 RAIZ = pathlib.Path(__file__).parent.parent
 import duckdb
 # o banco foi salvo numa máquina Windows: as views emp/estab apontam para caminhos absolutos de lá. São recriadas pelo exportador com caminhos relativos.
@@ -10,8 +10,14 @@ for _v in ("emp", "estab"): _c.execute(f"DROP VIEW IF EXISTS {_v}")
 _c.close()
 CSV = RAIZ / "dados" / "csv"; BR = RAIZ / "dados" / "bruto"
 CSV.mkdir(parents=True, exist_ok=True); BR.mkdir(parents=True, exist_ok=True)
-def get(url, dest):
-    urllib.request.urlretrieve(url, dest)
+def get(url, dest, tentativas=4):
+    # download às vezes chega cortado ("retrieval incomplete"): tenta de novo com espera crescente
+    for i in range(tentativas):
+        try:
+            urllib.request.urlretrieve(url, dest); return
+        except Exception:
+            if i == tentativas - 1: raise
+            time.sleep(5 * (i + 1))
 
 # CEIS / CNEP: o arquivo é datado; tenta de hoje para trás
 for nome in ("ceis", "cnep", "cepim"):
